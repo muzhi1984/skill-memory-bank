@@ -67,6 +67,8 @@ is_fully_excluded() {
     install.sh|uninstall.sh) return 0 ;;
     *.md|*.json|*.lock|*.svg|*.png|*.jpg|*.jpeg|*.gif|*.ico|*.pdf) return 0 ;;
     *.yaml|*.yml|*.toml) return 0 ;;
+    # Binary / Android packaging artifacts — line counts and greps are noise.
+    *.aar|*.jar|*.so|*.dylib|*.dll|*.dex|*.class|*.apk|*.aab|*.war|*.ear) return 0 ;;
   esac
   case "$f" in
     */vendor/*|vendor/*) return 0 ;;
@@ -105,6 +107,9 @@ is_tdd_exempt() {
     agents/*) return 0 ;;  # agent prompts are text; tests target scripts they wrap
     # tests themselves: they ARE the coverage
     tests/*|*/tests/*|*_test.*|*.test.*|*.spec.*) return 0 ;;
+    # JUnit / Android Studio: FooTest.kt, FooTests.java under src/test or androidTest
+    *Test.kt|*Test.java|*Tests.kt|*Tests.java|*InstrumentedTest.kt) return 0 ;;
+    */src/test/*|*/src/androidTest/*|src/test/*|src/androidTest/*) return 0 ;;
   esac
   return 1
 }
@@ -124,6 +129,7 @@ is_placeholder_exempt() {
   case "$f" in
     *.md|*.lock|*.json|*.svg|*.png|*.jpg|*.jpeg|*.gif|*.ico|*.pdf) return 0 ;;
     *.yaml|*.yml|*.toml) return 0 ;;
+    *.aar|*.jar|*.so|*.dylib|*.dll|*.dex|*.class|*.apk|*.aab|*.war|*.ear) return 0 ;;
   esac
   case "$f" in
     # Test fixtures legitimately carry placeholder markers as examples.
@@ -132,6 +138,8 @@ is_placeholder_exempt() {
     tests/*|*/tests/*) return 0 ;;
     test_*.bats|test_*.py|test_*.sh|test_*.ts|test_*.js) return 0 ;;
     *.test.*|*.spec.*|*_test.*) return 0 ;;
+    *Test.kt|*Test.java|*Tests.kt|*Tests.java|*InstrumentedTest.kt) return 0 ;;
+    */src/test/*|*/src/androidTest/*|src/test/*|src/androidTest/*) return 0 ;;
     */vendor/*|vendor/*) return 0 ;;
     */node_modules/*|node_modules/*) return 0 ;;
     */__pycache__/*|__pycache__/*) return 0 ;;
@@ -182,7 +190,10 @@ is_test_file() {
   local f="$1"
   case "$f" in
     tests/*|*/tests/*) return 0 ;;
+    */src/test/*|*/src/androidTest/*|src/test/*|src/androidTest/*) return 0 ;;
     *_test.*|*.test.*|*.spec.*) return 0 ;;
+    # JUnit / Android Studio class naming: FooTest.kt, FooTests.java
+    *Test.kt|*Test.java|*Tests.kt|*Tests.java|*InstrumentedTest.kt) return 0 ;;
     test_*.py|test_*.bats|test_*.sh) return 0 ;;
     *test*/test_*|*/test_*) return 0 ;;
   esac
@@ -223,7 +234,9 @@ has_matching_test() {
     fi
     for s in "${stems[@]}"; do
       if [[ "$base" == "test_${s}."* || "$base" == "${s}_test."* \
-            || "$base" == "${s}.test."* || "$base" == "${s}.spec."* ]]; then
+            || "$base" == "${s}.test."* || "$base" == "${s}.spec."* \
+            || "$base" == "${s}Test."* || "$base" == "${s}Tests."* \
+            || "$base" == "${s}InstrumentedTest."* ]]; then
         return 0
       fi
     done
@@ -238,7 +251,7 @@ has_matching_test() {
     base="$(basename "$df")"
     # Only inspect files that look like tests.
     case "$base" in
-      test_*|*_test.*|*.test.*|*.spec.*) ;;
+      test_*|*_test.*|*.test.*|*.spec.*|*Test.*|*Tests.*) ;;
       *) continue ;;
     esac
     [[ -f "$df" ]] || continue

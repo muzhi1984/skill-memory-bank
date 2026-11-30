@@ -103,3 +103,39 @@ teardown() {
   [ "$status" -eq 0 ]
   echo "$output" | jq -e '(.violations | map(select(.rule == "tdd/delta")) | length) == 0'
 }
+
+@test "tdd: Kotlin Foo.kt with Android Studio FooTest.kt in diff → no violation" {
+  mkdir -p app/src/main/java/com/example app/src/test/java/com/example
+  echo "class Foo" > app/src/main/java/com/example/Foo.kt
+  echo "class FooTest" > app/src/test/java/com/example/FooTest.kt
+  run bash "$CHECK" \
+    --files "app/src/main/java/com/example/Foo.kt,app/src/test/java/com/example/FooTest.kt" \
+    --diff-files "app/src/main/java/com/example/Foo.kt,app/src/test/java/com/example/FooTest.kt" \
+    --out json
+  [ "$status" -eq 0 ]
+  echo "$output" | jq -e '(.violations | map(select(.rule == "tdd/delta")) | length) == 0'
+}
+
+@test "tdd: Kotlin Foo.kt covered by content mention in FeatureTest.kt → no violation" {
+  mkdir -p app/src/main/java/com/example app/src/test/java/com/example
+  echo "class Foo" > app/src/main/java/com/example/Foo.kt
+  printf '%s\n' '/** Covers Foo.kt */' 'class FeatureTest' \
+    > app/src/test/java/com/example/FeatureTest.kt
+  run bash "$CHECK" \
+    --files "app/src/main/java/com/example/Foo.kt,app/src/test/java/com/example/FeatureTest.kt" \
+    --diff-files "app/src/main/java/com/example/Foo.kt,app/src/test/java/com/example/FeatureTest.kt" \
+    --out json
+  [ "$status" -eq 0 ]
+  echo "$output" | jq -e '(.violations | map(select(.rule == "tdd/delta")) | length) == 0'
+}
+
+@test "tdd: FooTest.kt alone under src/test is not itself a tdd/delta source" {
+  mkdir -p app/src/test/java/com/example
+  echo "class FooTest" > app/src/test/java/com/example/FooTest.kt
+  run bash "$CHECK" \
+    --files "app/src/test/java/com/example/FooTest.kt" \
+    --diff-files "app/src/test/java/com/example/FooTest.kt" \
+    --out json
+  [ "$status" -eq 0 ]
+  echo "$output" | jq -e '(.violations | map(select(.rule == "tdd/delta")) | length) == 0'
+}
