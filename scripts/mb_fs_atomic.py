@@ -13,7 +13,7 @@ Pure stdlib, no side effects on import.
 from __future__ import annotations
 
 import contextlib
-import fcntl
+import mb_filelock as fcntl
 import os
 import stat
 import tempfile

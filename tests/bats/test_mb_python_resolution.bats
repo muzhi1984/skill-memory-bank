@@ -84,6 +84,14 @@ EOF
   [ -f "$marker" ]
 }
 
+@test "mb_canonical_under accepts a file inside the directory" {
+  mkdir -p "$TMPDIR/bank"
+  touch "$TMPDIR/bank/status.md"
+  run mb_canonical_under "$TMPDIR/bank" "$TMPDIR/bank/status.md"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *status.md ]]
+}
+
 @test "mb_resolve_real_path routes through \$MB_PYTHON when set" {
   local marker="$TMPDIR/realpath.used"
   local fake_py

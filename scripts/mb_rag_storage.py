@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import fcntl
+import mb_filelock as fcntl
 import hashlib
 import json
 import os

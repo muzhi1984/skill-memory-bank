@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
-import fcntl
+import mb_filelock as fcntl
 import hashlib
 import json
 import os

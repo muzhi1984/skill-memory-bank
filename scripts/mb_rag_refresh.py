@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import contextlib
-import fcntl
+import mb_filelock as fcntl
 import os
 import signal
 import stat

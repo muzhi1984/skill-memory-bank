@@ -671,6 +671,12 @@ install_cursor_global() {
 > Cursor does not expose a file API for global User Rules.
 > Copy this file manually: Settings → Rules → User Rules → paste (Cmd+V).
 
+## Windows PowerShell
+
+When the Cursor agent shell is PowerShell, run Memory Bank `*.sh` by writing the script to a temp `.sh` file and invoking bash on that file. Do not pass a multi-line script through `bash -lc` or a PowerShell here-string: PowerShell re-quotes native arguments and bash reports `unexpected end of file`.
+
+Resolve bash in order: `$env:MB_BASH` when that file exists, `bash.exe` on PATH (skip `System32`), then `C:\Program Files\Git\bin\bash.exe` and `C:\Program Files (x86)\Git\bin\bash.exe`. A Git install outside those directories is a one-time user environment variable `MB_BASH`. Before the call, set `MSYS_NO_PATHCONV=1` and `MSYS2_ARG_CONV_EXCL=*`. A single-line command may use `bash.exe -lc "..."`. Gradle, git, and adb stay native PowerShell.
+
 EOF
     cat "$SKILL_DIR/rules/CLAUDE-GLOBAL.md"
     printf '\n%s\n' "<!-- memory-bank:end -->"

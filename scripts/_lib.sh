@@ -20,15 +20,36 @@ set -euo pipefail
 # `python3` isn't on PATH (or resolves to the wrong interpreter), a bare
 # invocation silently breaks path resolution. Falls back to `python3` for a
 # direct `bash install.sh` run from a git checkout (unchanged default).
-mb_normalize_path() {
-  local path="${1:-}"
-  if command -v "${MB_PYTHON:-python3}" >/dev/null 2>&1; then
-    "${MB_PYTHON:-python3}" - "$path" <<'PY'
+# Print a comparable path. Windows CPython returns backslashes, and a Git Bash
+# /d/foo argument is either still that form or already D:\foo. Callers compare
+# with a forward-slash prefix, so both shapes are emitted as D:/foo.
+_mb_py_emit_path() {
+  local kind="${1:-abspath}" path="${2:-}"
+  "${MB_PYTHON:-python3}" - "$kind" "$path" <<'PY'
 import os
 import sys
 
-print(os.path.abspath(os.path.normpath(sys.argv[1])))
+kind, path = sys.argv[1], sys.argv[2]
+if (
+    os.name == "nt"
+    and len(path) >= 3
+    and path[0] == "/"
+    and path[1].isalpha()
+    and (len(path) == 2 or path[2] == "/")
+):
+    path = path[1].upper() + ":" + path[2:]
+if kind == "realpath":
+    path = os.path.realpath(path)
+else:
+    path = os.path.abspath(os.path.normpath(path))
+print(path.replace("\\", "/"))
 PY
+}
+
+mb_normalize_path() {
+  local path="${1:-}"
+  if command -v "${MB_PYTHON:-python3}" >/dev/null 2>&1; then
+    _mb_py_emit_path abspath "$path"
     return 0
   fi
   if command -v realpath >/dev/null 2>&1; then
@@ -40,12 +61,7 @@ PY
 mb_resolve_real_path() {
   local path="${1:-}"
   if command -v "${MB_PYTHON:-python3}" >/dev/null 2>&1; then
-    "${MB_PYTHON:-python3}" - "$path" <<'PY'
-import os
-import sys
-
-print(os.path.realpath(sys.argv[1]))
-PY
+    _mb_py_emit_path realpath "$path"
     return 0
   fi
   if command -v readlink >/dev/null 2>&1; then
@@ -231,12 +247,22 @@ mb_canonical_under() {
   base_real=$(mb_resolve_real_path "$base")
   cand_real=$(mb_resolve_real_path "$candidate")
   [ -n "$base_real" ] && [ -n "$cand_real" ] || return 1
-  if [ "$cand_real" = "$base_real" ]; then
+  # Drive-letter paths from Windows are case-insensitive. Compare folded,
+  # return the original so callers still open the path Git Bash resolved.
+  base_cmp=$base_real
+  cand_cmp=$cand_real
+  case "$base_real" in
+    [A-Za-z]:*)
+      base_cmp=$(printf '%s' "$base_real" | tr '[:upper:]' '[:lower:]')
+      cand_cmp=$(printf '%s' "$cand_real" | tr '[:upper:]' '[:lower:]')
+      ;;
+  esac
+  if [ "$cand_cmp" = "$base_cmp" ]; then
     printf '%s\n' "$cand_real"
     return 0
   fi
-  case "$cand_real" in
-    "$base_real"/*)
+  case "$cand_cmp" in
+    "$base_cmp"/*)
       printf '%s\n' "$cand_real"
       return 0
       ;;

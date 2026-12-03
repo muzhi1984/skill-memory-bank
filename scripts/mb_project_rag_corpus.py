@@ -91,7 +91,8 @@ _EXCLUDED = {
     "target",
 }
 _SENSITIVE = re.compile(r"secret|credential|private[._-]?key|^id_(rsa|ed25519)|\.env(?:\.|$)")
-_DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+# Windows CPython has no O_DIRECTORY. The flag is only for open(); 0 keeps import working.
+_DIR = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
 _MAX_SOURCE = 2 * 1024 * 1024
 Row = tuple[str, int, int]
 
@@ -100,9 +101,37 @@ class NotWorktree(ValueError):
     """Git confirmed there is no worktree at this location."""
 
 
+def _system_git(root: Path) -> str | None:
+    """Find Git outside the worktree.
+
+    POSIX keeps the default-path lookup so a project cannot plant ``git`` on PATH.
+    Windows CPython's default path does not contain Git for Windows, so fall
+    back to the process PATH and the two Program Files layouts, still rejecting
+    a binary that resolves inside ``root``.
+    """
+    candidates: list[str | None] = [shutil.which("git", path=os.defpath)]
+    if os.name == "nt":
+        candidates.append(shutil.which("git"))
+        candidates.extend(
+            [
+                r"C:\Program Files\Git\cmd\git.exe",
+                r"C:\Program Files (x86)\Git\cmd\git.exe",
+            ]
+        )
+    root_real = root.resolve()
+    for candidate in candidates:
+        if not candidate or not os.path.isfile(candidate):
+            continue
+        resolved = Path(candidate).resolve()
+        if resolved == root_real or root_real in resolved.parents:
+            continue
+        return str(resolved)
+    return None
+
+
 def _git(root: Path, *args: str) -> bytes:
     # Discovery needs neither optional index writes nor a project-provided fsmonitor.
-    git = shutil.which("git", path=os.defpath)
+    git = _system_git(root)
     if not git:
         raise RuntimeError("Project code RAG requires a system Git installation")
     proc = subprocess.run(

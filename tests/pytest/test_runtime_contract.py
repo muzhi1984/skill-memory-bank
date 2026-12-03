@@ -49,6 +49,19 @@ def test_cursor_adapter_supports_global_actions() -> None:
     assert "uninstall-global" in cursor_adapter
 
 
+def test_cursor_user_rules_template_runs_bash_from_a_file_on_powershell() -> None:
+    """Cursor's agent shell is PowerShell; multi-line bash -lc is truncated."""
+    cursor_adapter = (REPO_ROOT / "adapters" / "cursor.sh").read_text(encoding="utf-8")
+    skill = (REPO_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    for text in (cursor_adapter, skill):
+        assert "Do not pass a multi-line script through `bash -lc`" in text
+        assert "MSYS_NO_PATHCONV=1" in text
+        assert "MSYS2_ARG_CONV_EXCL=*" in text
+        assert "$env:MB_BASH" in text
+    assert "D:\\Git\\Git\\bin\\bash.exe" not in cursor_adapter
+    assert "D:\\Git\\Git\\bin\\bash.exe" not in skill
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Global storage Sprint 1 / Stage 5 — runtime command docs & rules-only mode
 # ─────────────────────────────────────────────────────────────────────────────

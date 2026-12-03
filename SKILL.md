@@ -94,6 +94,12 @@ Set `SKILL_DIR` to the absolute directory containing the loaded `SKILL.md` (or `
 in the same shell invocation as each command; on Codex this is normally its skill alias above.
 Use `SKILL_DIR="${MB_SKILLS_ROOT:-${SKILL_DIR:?Set SKILL_DIR from the loaded skill path}}"` after binding that path.
 
+### Windows (Cursor + PowerShell)
+
+When the agent shell is PowerShell, run Memory Bank `*.sh` by writing the script to a temp `.sh` file and invoking bash on that file. Do not pass a multi-line script through `bash -lc` or a PowerShell here-string: PowerShell re-quotes native arguments and bash reports `unexpected end of file`.
+
+Resolve bash in order: `$env:MB_BASH` when that file exists, `bash.exe` on PATH (skip `System32`), then `C:\Program Files\Git\bin\bash.exe` and `C:\Program Files (x86)\Git\bin\bash.exe`. A Git install outside those directories is a one-time user environment variable `MB_BASH`. Before the call, set `MSYS_NO_PATHCONV=1` and `MSYS2_ARG_CONV_EXCL=*`. A single-line command may use `bash.exe -lc "..."`. Gradle, git, and adb stay native PowerShell.
+
 ### GraphRAG-lite retrieval routing
 
 In Git, run `memory-bank rag status --auto-refresh` once per user session from the repository root (bundled: `python3 "$SKILL_DIR/scripts/mb-rag.py" status --auto-refresh`). If unconfigured, offer Qwen3 (recommended) or Perplexity in chat. Only on acceptance run `memory-bank rag init --model qwen3` or `--model perplexity`. Skip the offer if ineligible or already declined. Use a ready index on the first relevant lookup.

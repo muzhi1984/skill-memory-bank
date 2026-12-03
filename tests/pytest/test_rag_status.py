@@ -91,7 +91,7 @@ def offline_qmd_fixture(tmp_path, project, monkeypatch):
     scripts = tmp_path / "bundle" / "scripts"
     scripts.mkdir(parents=True)
     (scripts.parent / "install.sh").touch()
-    for name in ("mb-rag.py", "_lib.sh", "_mb_skill_python.py", "mb_project_rag.py",
+    for name in ("mb-rag.py", "_lib.sh", "_mb_skill_python.py", "mb_filelock.py", "mb_project_rag.py",
                  "mb_project_rag_corpus.py", "mb_rag_qmd.py", "mb_rag_refresh.py", "mb_rag_storage.py",
                  "mb_rag_diagnosis.py"):
         shutil.copy(ROOT / "scripts" / name, scripts)
